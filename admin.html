@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>दुकान ऑर्डर डैशबोर्ड</title>
+  <style>
+    body { font-family: sans-serif; background: #eef2f5; padding: 15px; }
+    .container { max-width: 500px; margin: auto; }
+    h2 { text-align: center; color: #1a252f; margin-bottom: 5px; }
+    p.sub { text-align: center; color: #555; font-size: 13px; margin-top: 0; }
+    .refresh-btn { width: 100%; padding: 12px; background: #2980b9; color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
+    .card { background: white; padding: 15px; border-radius: 10px; margin-bottom: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); border-left: 6px solid #27ae60; }
+    .card h3 { margin: 4px 0 8px 0; color: #2c3e50; }
+    .card p { margin: 5px 0; font-size: 15px; line-height: 1.4; }
+    .time { font-size: 12px; color: #7f8c8d; }
+    .badge-gps { display: inline-block; background: #d4efdf; color: #1e8449; font-size: 12px; font-weight: bold; padding: 3px 8px; border-radius: 4px; margin-bottom: 6px; }
+    .action-row { display: flex; gap: 8px; margin-top: 12px; }
+    .map-btn { flex: 2; text-align: center; background: #1e8449; color: white; padding: 11px; border-radius: 6px; text-decoration: none; font-size: 15px; font-weight: bold; }
+    .call-btn { flex: 1; text-align: center; background: #2980b9; color: white; padding: 11px; border-radius: 6px; text-decoration: none; font-size: 15px; font-weight: bold; }
+    .del-btn { width: 100%; background: #e74c3c; color: white; border: none; padding: 10px; border-radius: 6px; margin-top: 8px; cursor: pointer; font-weight: bold; font-size: 14px; }
+    #status { text-align: center; color: #555; margin-top: 20px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>📋 दुकान ऑर्डर डैशबोर्ड</h2>
+    <p class="sub">हर 15 सेकंड में अपने आप अपडेट होता है</p>
+    <button class="refresh-btn" onclick="loadOrders(false)">🔄 अभी रिफ्रेश करें</button>
+    <div id="status">ऑर्डर लोड हो रहे हैं...</div>
+    <div id="list"></div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbze0jQS22lCVItEVLnzyyzppChflN9Fo7bPuLGuhkXVMup2upjOyGd2syDGv7u9df_R/exec";
+
+    function loadOrders(isSilent) {
+      const status = document.getElementById("status");
+      const list = document.getElementById("list");
+      if (!isSilent) {
+        status.innerText = "ऑर्डर लाए जा रहे हैं...";
+      }
+
+      fetch(SCRIPT_URL)
+      .then(res => res.json())
+      .then(orders => {
+        list.innerHTML = "";
+        if (orders.length === 0) {
+          status.innerText = "अभी कोई नया ऑर्डर नहीं है।";
+          return;
+        }
+        status.innerText = "";
+        orders.forEach(entry => {
+          let hasGps = entry.mapLink && entry.mapLink.startsWith("http");
+          let navUrl = hasGps ? entry.mapLink : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(entry.address + ", " + entry.mark + ", " + entry.area)}`;
+          let badge = hasGps ? `<span class="badge-gps">📍 सटीक GPS लोकेशन उपलब्ध</span>` : "";
+
+          const div = document.createElement("div");
+          div.className = "card";
+          div.innerHTML = `
+            <div class="time">🕒 ${entry.time}</div>
+            <h3>👤 ${entry.name}</h3>
+            ${badge}
+            <p>🍲 <b>ऑर्डर:</b> ${entry.item}</p>
+            <p>📍 <b>पता:</b> ${entry.address}, ${entry.area}</p>
+            <p>🚩 <b>पहचान:</b> ${entry.mark}</p>
+            <div class="action-row">
+              <a class="map-btn" href="${navUrl}" target="_blank">🧭 सीधा रास्ता खोलें (Maps)</a>
+              <a class="call-btn" href="tel:${entry.phone}">📞 कॉल</a>
+            </div>
+            <button class="del-btn" onclick="deleteOrder('${entry.id}', this)">✅ डिलीवरी पूरी हुई / हटाएं</button>
+          `;
+          list.appendChild(div);
+        });
+      })
+      .catch(err => {
+        if (!isSilent) {
+          status.innerText = "❌ डेटा नहीं मिल सका। कृपया इंटरनेट या Web App URL जांचें।";
+        }
+      });
+    }
+
+    function deleteOrder(id, btn) {
+      if (!confirm("क्या यह ऑर्डर पूरा हो गया है और इसे लिस्ट से हटाना है?")) return;
+      btn.disabled = true;
+      btn.innerText = "हटाया जा रहा है...";
+
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({ action: "delete", id: id })
+      })
+      .then(res => res.json())
+      .then(() => loadOrders(false))
+      .catch(() => {
+        alert("हटाने में दिक्कत आई, दोबारा कोशिश करें।");
+        btn.disabled = false;
+      });
+    }
+
+    window.onload = () => {
+      loadOrders(false);
+      setInterval(() => loadOrders(true), 15000);
+    };
+  </script>
+</body>
+</html>
