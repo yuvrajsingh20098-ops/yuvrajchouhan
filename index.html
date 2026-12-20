@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>आशियाना - ऑनलाइन ऑर्डर</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f6f8; padding: 15px; }
+    .box { max-width: 420px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    h2 { text-align: center; color: #2c3e50; margin-top: 0; }
+    label { font-size: 13px; font-weight: bold; color: #444; display: block; margin-top: 8px; }
+    input, textarea, button { width: 100%; padding: 12px; margin: 5px 0 10px 0; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; font-size: 16px; }
+    .loc-box { background: #ebf5fb; border: 1px dashed #2980b9; padding: 12px; border-radius: 8px; margin: 10px 0; text-align: center; }
+    .loc-btn { background: #2980b9; color: white; border: none; font-weight: bold; cursor: pointer; margin: 0; }
+    .loc-btn.done { background: #1e8449; }
+    .submit-btn { background: #27ae60; color: white; border: none; font-weight: bold; cursor: pointer; font-size: 18px; margin-top: 10px; }
+    button:disabled { background: #95a5a6; cursor: not-allowed; }
+    #msg, #locStatus { text-align: center; font-weight: bold; margin-top: 6px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>🍱 आशियाना - ऑनलाइन ऑर्डर</h2>
+    
+    <label>आपका नाम *</label>
+    <input type="text" id="name" placeholder="पूरा नाम लिखें" required>
+    
+    <label>मोबाइल नंबर *</label>
+    <input type="tel" id="phone" placeholder="10 अंकों का मोबाइल नंबर" required>
+    
+    <label>क्या मंगवाना है? (ऑर्डर) *</label>
+    <textarea id="item" rows="3" placeholder="जैसे: 2 फुल थाली, 4 रोटी..." required></textarea>
+    
+    <label>एरिया / कॉलोनी *</label>
+    <input type="text" id="area" placeholder="कॉलोनी या मोहल्ले का नाम" required>
+    
+    <label>आस-पास की पहचान (Landmark) *</label>
+    <input type="text" id="mark" placeholder="जैसे: मंदिर के पास, स्कूल के सामने" required>
+    
+    <label>पूरा पता / मकान या रूम नंबर *</label>
+    <input type="text" id="address" placeholder="मकान नंबर / गली नंबर" required>
+
+    <div class="loc-box">
+      <button type="button" id="locBtn" class="loc-btn" onclick="captureLocation(false)">📍 लाइव GPS लोकेशन चालू करें (ज़रूरी)</button>
+      <div id="locStatus" style="color:#2980b9;">डिलीवरी के लिए आपकी सटीक लोकेशन ज़रूरी है</div>
+    </div>
+    <input type="hidden" id="mapLink" value="">
+
+    <button id="btn" class="submit-btn" onclick="handleOrderSubmit()">✅ ऑर्डर भेजें</button>
+    <div id="msg"></div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbze0jQS22lCVItEVLnzyyzppChflN9Fo7bPuLGuhkXVMup2upjOyGd2syDGv7u9df_R/exec";
+
+    function captureLocation(autoSubmitAfter) {
+      const locStatus = document.getElementById("locStatus");
+      const locBtn = document.getElementById("locBtn");
+      const btn = document.getElementById("btn");
+
+      if (!navigator.geolocation) {
+        locStatus.style.color = "red";
+        locStatus.innerText = "❌ आपके फ़ोन में GPS लोकेशन सपोर्ट नहीं है।";
+        return;
+      }
+
+      locStatus.style.color = "#d35400";
+      locStatus.innerText = "⏳ आपकी सटीक लोकेशन ली जा रही है... कृपया Allow दबाएं";
+      if (autoSubmitAfter) {
+        btn.disabled = true;
+        btn.innerText = "लोकेशन ली जा रही है...";
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const link = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+          document.getElementById("mapLink").value = link;
+          
+          locBtn.classList.add("done");
+          locBtn.innerText = "✅ लाइव लोकेशन जुड़ गई है";
+          locStatus.style.color = "green";
+          locStatus.innerText = "सटीक मैप पिन सेव हो गया है!";
+
+          if (autoSubmitAfter) {
+            sendOrderData();
+          }
+        },
+        (err) => {
+          locStatus.style.color = "red";
+          locStatus.innerText = "❌ लोकेशन बंद है! कृपया फ़ोन की Location (GPS) चालू करें और Allow दबाएं।";
+          if (autoSubmitAfter) {
+            btn.disabled = false;
+            btn.innerText = "✅ ऑर्डर भेजें";
+          }
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    }
+
+    function handleOrderSubmit() {
+      const name = document.getElementById("name").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const item = document.getElementById("item").value.trim();
+      const area = document.getElementById("area").value.trim();
+      const mark = document.getElementById("mark").value.trim();
+      const address = document.getElementById("address").value.trim();
+      const mapLink = document.getElementById("mapLink").value.trim();
+      const msg = document.getElementById("msg");
+
+      if (!name || !phone || !item || !area || !mark || !address) {
+        msg.style.color = "red";
+        msg.innerText = "⚠️ कृपया ऊपर की सभी जानकारी भरें!";
+        return;
+      }
+
+      if (!mapLink) {
+        msg.style.color = "#d35400";
+        msg.innerText = "📍 लोकेशन ली जा रही है, फिर ऑर्डर अपने आप चला जाएगा...";
+        captureLocation(true);
+        return;
+      }
+
+      sendOrderData();
+    }
+
+    function sendOrderData() {
+      const name = document.getElementById("name").value.trim();
+      const phone = document.getElementById("phone").value.trim();
+      const item = document.getElementById("item").value.trim();
+      const area = document.getElementById("area").value.trim();
+      const mark = document.getElementById("mark").value.trim();
+      const address = document.getElementById("address").value.trim();
+      const mapLink = document.getElementById("mapLink").value.trim();
+      const btn = document.getElementById("btn");
+      const msg = document.getElementById("msg");
+
+      btn.disabled = true;
+      btn.innerText = "ऑर्डर भेजा जा रहा है...";
+      msg.innerText = "";
+
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({ name, item, mark, phone, area, address, mapLink })
+      })
+      .then(res => res.json())
+      .then(data => {
+        msg.style.color = "green";
+        msg.innerText = "✅ आपका ऑर्डर और लोकेशन मिल गई है! धन्यवाद।";
+        document.getElementById("name").value = "";
+        document.getElementById("phone").value = "";
+        document.getElementById("item").value = "";
+        document.getElementById("area").value = "";
+        document.getElementById("mark").value = "";
+        document.getElementById("address").value = "";
+        document.getElementById("mapLink").value = "";
+        document.getElementById("locBtn").classList.remove("done");
+        document.getElementById("locBtn").innerText = "📍 लाइव GPS लोकेशन चालू करें (ज़रूरी)";
+        document.getElementById("locStatus").style.color = "#2980b9";
+        document.getElementById("locStatus").innerText = "डिलीवरी के लिए आपकी सटीक लोकेशन ज़रूरी है";
+      })
+      .catch(err => {
+        msg.style.color = "red";
+        msg.innerText = "❌ नेटवर्क त्रुटि, कृपया दोबारा प्रयास करें।";
+      })
+      .finally(() => {
+        btn.disabled = false;
+        btn.innerText = "✅ ऑर्डर भेजें";
+      });
+    }
+  </script>
+</body>
+</html>
